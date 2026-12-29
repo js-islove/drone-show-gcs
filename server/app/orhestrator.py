@@ -182,12 +182,14 @@ class ShowOrchestrator:
         self._active_show = sealed
         self._isolated.clear()
         self._link.set_ekf_origin(sealed.compiled_show.origin, sys_ids)
-        self._link.arm(sys_ids)
+        self._link.set_mode("GUIDED", sys_ids)
         await asyncio.sleep(0.5)
-        self._link.takeoff(2.0, sys_ids)
+        self._link.arm(sys_ids)
+        await asyncio.sleep(1.0)
+        self._link.takeoff(3.0, sys_ids)
 
         self._state = "FLYING"
-        self._show_start_s = time.monotonic() + 2.0  # 2 s arming lead time
+        self._show_start_s = time.monotonic() + 3.0  # 3 s takeoff climb lead time
         self._fly_task = asyncio.create_task(self._fly_loop(sealed))
         return CommandAck(command_id=command_id, ok=True, detail="Launch started")
 

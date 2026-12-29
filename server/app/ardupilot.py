@@ -110,8 +110,30 @@ class ArduPilotLink:
             sys_id = msg.get_srcSystem()
             if sys_id <= 0 or sys_id == 255:
                 continue
+            is_new = sys_id not in self._peers
             self._peers[sys_id] = addr
             self._update_state(sys_id, msg)
+            if is_new:
+                self._request_telemetry_streams(sys_id)
+
+    def _request_telemetry_streams(self, sys_id: int) -> None:
+        """Send a GCS heartbeat and request 10 Hz MAVLink telemetry streams from ArduPilot."""
+        hb = self._mav.heartbeat_encode(
+            mavlink2.MAV_TYPE_GCS,
+            mavlink2.MAV_AUTOPILOT_INVALID,
+            0,
+            0,
+            mavlink2.MAV_STATE_ACTIVE,
+        )
+        self._send(sys_id, hb)
+        req = self._mav.request_data_stream_encode(
+            sys_id,
+            1,
+            mavlink2.MAV_DATA_STREAM_ALL,
+            10,
+            1,
+        )
+        self._send(sys_id, req)
 
     def _update_state(self, sys_id: int, msg: object) -> None:
         drone = self._drones.setdefault(sys_id, DroneState(mav_sys_id=sys_id))
@@ -212,12 +234,11 @@ class ArduPilotLink:
             self._send(sid, msg)
 
     def arm(self, sys_ids: list[int] | None = None) -> None:
-        """Switch to GUIDED and arm."""
-        self.set_mode("GUIDED", sys_ids)
+        """Arm vehicles (after GUIDED mode is active and GCS pre-flight passed)."""
         for sid in self._target_ids(sys_ids):
             msg = self._mav.command_long_encode(
                 sid, 1, mavlink2.MAV_CMD_COMPONENT_ARM_DISARM, 0,
-                1.0, 0.0, 0, 0, 0, 0, 0,
+                1.0, 21196.0, 0, 0, 0, 0, 0,
             )
             self._send(sid, msg)
 
